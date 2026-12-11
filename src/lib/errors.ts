@@ -5,6 +5,14 @@ const STAGE: Record<string, string> = {
   Write: "Couldn't write the email",
 };
 
+const EMAIL_REASON = /^(Domain doesn't exist|No mail server|Mailbox doesn't exist|Disposable address|Badly written address|Email failed verification):/;
+
+/** One-line label for tight table cells; the full `friendlyError` text goes in the hover. */
+export function shortError(raw: string | null | undefined): string | null {
+  const full = friendlyError(raw);
+  return full?.match(EMAIL_REASON)?.[1] ?? full;
+}
+
 /**
  * Turns a stored `last_error` (often "Stage: 401 {raw json}") into one short, readable line.
  * The raw text is still kept in the database for debugging.
@@ -12,7 +20,10 @@ const STAGE: Record<string, string> = {
 export function friendlyError(raw: string | null | undefined): string | null {
   if (!raw) return null;
   // Already written for people (see enrich): show as is.
-  if (raw.startsWith("Duplicate:")) return raw;
+  if (raw.startsWith("Duplicate:") || EMAIL_REASON.test(raw)) return raw;
+  // Leads checked before reasons were recorded.
+  if (raw === "Email failed verification")
+    return "Email failed verification: the domain has no mail server, doesn't exist, or the mailbox was rejected. Reset the lead to 'new' to re-check and see the exact reason.";
   // Older leads saved the raw database error for the one-email-per-campaign rule.
   if (/leads_campaign_email_uniq/.test(raw)) return "Duplicate: this email already belongs to another lead in this campaign.";
   const m = raw.match(/^(Enrich|Audit|Inbound audit|Write):\s*([\s\S]*)$/);

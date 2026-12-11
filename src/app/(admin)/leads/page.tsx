@@ -31,7 +31,7 @@ import { FilterMenu } from "@/components/StatusFilter";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Empty, Flash, Pill, Score } from "@/components/ui";
 import { db, must } from "@/lib/db";
-import { friendlyError } from "@/lib/errors";
+import { friendlyError, shortError } from "@/lib/errors";
 import { leadStatusCounts } from "@/lib/stats";
 import { TRADES } from "@/lib/inbound";
 import type { Lead } from "@/lib/types";
@@ -459,7 +459,9 @@ export default async function Leads({
                         ) : (
                           <span>no email</span>
                         )}
-                        {l.email_status !== "unknown" && <Pill v={l.email_status} />}
+                        {l.email_status !== "unknown" && (
+                          <Pill v={l.email_status} title={l.email_status === "invalid" ? friendlyError(l.last_error) : null} />
+                        )}
                       </div>
                     </td>
                     <td className="lc-score">
@@ -469,8 +471,8 @@ export default async function Leads({
                     <td className="lc-status">
                       <Pill v={l.status} />
                       {l.last_error && (
-                        <div className="row-error" title={l.last_error}>
-                          {friendlyError(l.last_error)}
+                        <div className="row-error" title={friendlyError(l.last_error) ?? undefined}>
+                          {shortError(l.last_error)}
                         </div>
                       )}
                     </td>

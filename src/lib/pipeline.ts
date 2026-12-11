@@ -238,7 +238,7 @@ export async function enrichLeads(limit = 10) {
           email: r.email,
           email_status: r.status,
           status: "error",
-          last_error: r.email ? "Email failed verification" : "No email found on site",
+          last_error: r.email ? r.reason ?? "Email failed verification" : "No email found on site",
         });
         continue;
       }

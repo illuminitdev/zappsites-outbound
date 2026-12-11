@@ -693,7 +693,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
                   <a href={`mailto:${lead.email}`} title={lead.email}>
                     {lead.email}
                   </a>
-                  <Pill v={lead.email_status} />
+                  <Pill v={lead.email_status} title={lead.email_status === "invalid" ? friendlyError(lead.last_error) : null} />
                 </>
               ) : (
                 <span className="muted">no email</span>

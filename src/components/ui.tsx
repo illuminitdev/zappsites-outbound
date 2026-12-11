@@ -29,9 +29,13 @@ const TONE: Partial<Record<LeadStatus | string, string>> = {
   not_interested: "bad",
 };
 
-export function Pill({ v }: { v: string | null | undefined }) {
+export function Pill({ v, title }: { v: string | null | undefined; title?: string | null }) {
   if (!v) return null;
-  return <span className={`pill ${TONE[v] ?? ""}`}>{v.replace(/_/g, " ")}</span>;
+  return (
+    <span className={`pill ${TONE[v] ?? ""}`} title={title ?? undefined} style={title ? { cursor: "help" } : undefined}>
+      {v.replace(/_/g, " ")}
+    </span>
+  );
 }
 
 /** Audit score as a coloured badge. */

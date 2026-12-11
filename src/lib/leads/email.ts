@@ -109,13 +109,33 @@ export async function siteLegalText(website: string): Promise<string> {
 }
 
 export async function hasMx(domain: string): Promise<boolean> {
+  return (await checkMailDomain(domain)) === "ok";
+}
+
+/**
+ * Asks DNS whether `domain` can receive mail (its MX records).
+ * "nodomain": the domain is not registered at all. "nomx": it exists but has no mail server.
+ * "brokendns": it is registered but its name servers don't answer (asked twice), so mail can't arrive.
+ * "dnsfail": the lookup itself failed (timeout etc.), so we can't tell.
+ */
+export async function checkMailDomain(domain: string, retry = true): Promise<"ok" | "nodomain" | "nomx" | "brokendns" | "dnsfail"> {
   try {
     const mx = await dns.resolveMx(domain);
-    return mx.length > 0;
-  } catch {
-    return false;
+    return mx.some((r) => r.exchange && r.exchange !== ".") ? "ok" : "nomx";
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === "ENOTFOUND") return "nodomain";
+    if (code === "ENODATA") return "nomx";
+    if (retry) return checkMailDomain(domain, false);
+    return code === "ESERVFAIL" ? "brokendns" : "dnsfail";
   }
 }
+
+const DOMAIN_REASON = {
+  brokendns: (d: string) => `No mail server: ${d} is registered but its DNS is broken (name servers don't answer), so it can't receive email.`,
+  nodomain: (d: string) => `Domain doesn't exist: ${d} is not registered, so this address can't receive email.`,
+  nomx: (d: string) => `No mail server: ${d} exists but has no MX record, so it can't receive email.`,
+};
 
 interface HunterDomain {
   data?: { emails?: { value: string; confidence: number; type: string; first_name?: string; last_name?: string; seniority?: string; position?: string }[] };
@@ -136,22 +156,25 @@ async function hunterFind(domain: string): Promise<{ email: string; first?: stri
   return best ? { email: best.value.toLowerCase(), first: best.first_name, last: best.last_name } : null;
 }
 
-async function hunterVerify(email: string): Promise<"valid" | "risky" | "invalid" | null> {
+async function hunterVerify(email: string): Promise<{ status: "valid" | "risky" | "invalid"; reason?: string } | null> {
   const key = env.hunterKey();
   if (!key) return null;
   const r = await fetchJson<{ data?: { status?: string } }>(
     `https://api.hunter.io/v2/email-verifier?email=${encodeURIComponent(email)}&api_key=${key}`,
   );
   const s = r.data?.status;
-  if (s === "valid") return "valid";
-  if (s === "invalid" || s === "disposable") return "invalid";
-  return "risky"; // accept_all, webmail, unknown
+  if (s === "valid") return { status: "valid" };
+  if (s === "invalid") return { status: "invalid", reason: "Mailbox doesn't exist: the mail server rejected this address (checked by Hunter.io)." };
+  if (s === "disposable") return { status: "invalid", reason: "Disposable address: a temporary inbox, not a real business contact (checked by Hunter.io)." };
+  return { status: "risky" }; // accept_all, webmail, unknown
 }
 
 export interface EmailResult {
   email: string | null;
   status: "valid" | "risky" | "invalid" | "unknown";
   source: string | null;
+  /** Why the address was rejected, written for people. Set when status is "invalid". */
+  reason?: string;
   firstName?: string;
   lastName?: string;
 }
@@ -186,13 +209,21 @@ export async function findEmail(p: {
     }
   }
   if (!email) return { email: null, status: "unknown", source: null };
-  if (!isValidSyntax(email)) return { email, status: "invalid", source };
+  if (!isValidSyntax(email)) return { email, status: "invalid", source, reason: "Badly written address: it isn't in the form name@domain." };
+
+  // Free DNS check first: it gives the exact reason and saves a Hunter credit on dead domains.
+  const mailDomain = email.split("@")[1];
+  const dnsCheck = await checkMailDomain(mailDomain);
+  if (dnsCheck === "nodomain" || dnsCheck === "nomx" || dnsCheck === "brokendns") {
+    return { email, status: "invalid", source, reason: DOMAIN_REASON[dnsCheck](mailDomain), firstName, lastName };
+  }
 
   const verified = await hunterVerify(email).catch(() => null);
-  if (verified) return { email, status: verified, source, firstName, lastName };
+  if (verified) return { email, status: verified.status, source, reason: verified.reason, firstName, lastName };
 
-  const mx = await hasMx(email.split("@")[1]);
+  // DNS lookup failed (not "doesn't exist"): don't reject, leave it for review.
+  if (dnsCheck === "dnsfail") return { email, status: "risky", source, firstName, lastName };
   // Published on their own site + MX record = good enough to send to.
-  const status = !mx ? "invalid" : source === "site" || source === "csv" ? "valid" : "risky";
+  const status = source === "site" || source === "csv" ? "valid" : "risky";
   return { email, status, source, firstName, lastName };
 }
