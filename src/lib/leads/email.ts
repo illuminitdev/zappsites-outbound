@@ -137,6 +137,14 @@ const DOMAIN_REASON = {
   nomx: (d: string) => `No mail server: ${d} exists but has no MX record, so it can't receive email.`,
 };
 
+/** The DNS check for an address, plus a people-readable reason when its domain can't receive mail. */
+export async function domainProblem(email: string) {
+  const domain = email.split("@")[1] ?? "";
+  const check = await checkMailDomain(domain);
+  const reason = check === "nodomain" || check === "nomx" || check === "brokendns" ? DOMAIN_REASON[check](domain) : null;
+  return { check, reason };
+}
+
 interface HunterDomain {
   data?: { emails?: { value: string; confidence: number; type: string; first_name?: string; last_name?: string; seniority?: string; position?: string }[] };
 }
@@ -212,11 +220,8 @@ export async function findEmail(p: {
   if (!isValidSyntax(email)) return { email, status: "invalid", source, reason: "Badly written address: it isn't in the form name@domain." };
 
   // Free DNS check first: it gives the exact reason and saves a Hunter credit on dead domains.
-  const mailDomain = email.split("@")[1];
-  const dnsCheck = await checkMailDomain(mailDomain);
-  if (dnsCheck === "nodomain" || dnsCheck === "nomx" || dnsCheck === "brokendns") {
-    return { email, status: "invalid", source, reason: DOMAIN_REASON[dnsCheck](mailDomain), firstName, lastName };
-  }
+  const { check: dnsCheck, reason: domainReason } = await domainProblem(email);
+  if (domainReason) return { email, status: "invalid", source, reason: domainReason, firstName, lastName };
 
   const verified = await hunterVerify(email).catch(() => null);
   if (verified) return { email, status: verified.status, source, reason: verified.reason, firstName, lastName };

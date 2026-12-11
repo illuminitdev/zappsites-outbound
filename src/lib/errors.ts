@@ -7,6 +7,12 @@ const STAGE: Record<string, string> = {
 
 const EMAIL_REASON = /^(Domain doesn't exist|No mail server|Mailbox doesn't exist|Disposable address|Badly written address|Email failed verification):/;
 
+/** Splits a stored email rejection ("Domain doesn't exist: x.co.uk is not registered…") into title and sentence. */
+export function emailReason(raw: string | null | undefined): { title: string; text: string } | null {
+  const m = raw?.match(/^([^:]+):\s*([\s\S]+)$/);
+  return m && EMAIL_REASON.test(raw!) ? { title: m[1], text: m[2].charAt(0).toUpperCase() + m[2].slice(1) } : null;
+}
+
 /** One-line label for tight table cells; the full `friendlyError` text goes in the hover. */
 export function shortError(raw: string | null | undefined): string | null {
   const full = friendlyError(raw);
@@ -21,9 +27,7 @@ export function friendlyError(raw: string | null | undefined): string | null {
   if (!raw) return null;
   // Already written for people (see enrich): show as is.
   if (raw.startsWith("Duplicate:") || EMAIL_REASON.test(raw)) return raw;
-  // Leads checked before reasons were recorded.
-  if (raw === "Email failed verification")
-    return "Email failed verification: the domain has no mail server, doesn't exist, or the mailbox was rejected. Reset the lead to 'new' to re-check and see the exact reason.";
+  if (raw === "Email failed verification") return "Email failed verification: reset the lead to 'new' to re-check it.";
   // Older leads saved the raw database error for the one-email-per-campaign rule.
   if (/leads_campaign_email_uniq/.test(raw)) return "Duplicate: this email already belongs to another lead in this campaign.";
   const m = raw.match(/^(Enrich|Audit|Inbound audit|Write):\s*([\s\S]*)$/);

@@ -29,9 +29,10 @@ import { ModalButton } from "@/components/Modal";
 import { CsvDrop } from "@/components/CsvDrop";
 import { FilterMenu } from "@/components/StatusFilter";
 import { SubmitButton } from "@/components/SubmitButton";
-import { Empty, Flash, Pill, Score } from "@/components/ui";
+import { SelectAll, SelectionBar } from "@/components/LeadSelection";
+import { EmailPill, Empty, Flash, Pill, Score } from "@/components/ui";
 import { db, must } from "@/lib/db";
-import { friendlyError, shortError } from "@/lib/errors";
+import { emailReason, friendlyError, shortError } from "@/lib/errors";
 import { leadStatusCounts } from "@/lib/stats";
 import { TRADES } from "@/lib/inbound";
 import type { Lead } from "@/lib/types";
@@ -357,8 +358,9 @@ export default async function Leads({
         ))}
       </div>
 
-      <div className="toolbar leads-toolbar">
-        <form className="search" action="/leads">
+      <div className="lt">
+        <div className="lt-top">
+        <form className="search lt-search" action="/leads">
           {status !== "all" && <input type="hidden" name="status" value={status} />}
           {email !== "all" && <input type="hidden" name="email" value={email} />}
           {audit !== "all" && <input type="hidden" name="audit" value={audit} />}
@@ -368,30 +370,49 @@ export default async function Leads({
           <Search size={16} className="search-icon" aria-hidden="true" />
           <input name="q" defaultValue={q} placeholder="Search company or domain…" />
         </form>
-        <div className="leads-toolbar-right">
-          {filtered && (
-            <Link href="/leads" className="leads-clear">
-              Clear filters
-            </Link>
-          )}
-          {mailboxEmail && (
-            <Link href={withoutMailbox} className="leads-chip" title="Remove the mailbox filter">
+          <div className="lt-actions">
+            {mailboxEmail && (
+              <Link href={withoutMailbox} className="leads-chip" title="Remove the mailbox filter">
+                <Mail size={13} aria-hidden="true" />
+                {mailboxEmail}
+                <X size={13} aria-hidden="true" />
+              </Link>
+            )}
+            {filtered && (
+              <Link href="/leads" className="lt-btn">
+                <X size={15} aria-hidden="true" />
+                Clear filters
+              </Link>
+            )}
+            <a href={exportHref} className="lt-btn lt-export" download title={`Download the ${total} lead${total === 1 ? "" : "s"} shown, as an Excel file`}>
+              <Download size={15} aria-hidden="true" />
+              Export leads ({total})
+            </a>
+          </div>
+        </div>
+        <div className="lt-filters">
+          <div className="lt-field">
+            <span className="lt-label">Uploaded</span>
+            <AddedFilter value={addedActive} counts={addedCounts} params={filterParams} today={today} />
+          </div>
+          <div className="lt-field">
+            <span className="lt-label">Sent on</span>
+            <SentFilter value={sentValue} counts={sentCounts} params={filterParams} today={today} />
+          </div>
+          <div className="lt-field">
+            <span className="lt-label">
               <Mail size={13} aria-hidden="true" />
-              {mailboxEmail}
-              <X size={13} aria-hidden="true" />
-            </Link>
-          )}
-          <AddedFilter value={addedActive} counts={addedCounts} params={filterParams} today={today} />
-          <SentFilter value={sentValue} counts={sentCounts} params={filterParams} today={today} />
-          <FilterMenu param="email" title="Email" value={email} options={emailOptions} params={filterParams} />
-          <FilterMenu param="audit" title="Audit" value={audit} options={auditOptions} params={filterParams} />
-          <FilterMenu param="status" title="Status" value={status} options={countOptions} params={filterParams} />
-          <div className="filter">
-          <a href={exportHref} className="filter-btn leads-export" download title={`Download the ${total} lead${total === 1 ? "" : "s"} shown, as an Excel file`}>
-            <Download size={16} aria-hidden="true" />
-            Export
-            <span className="filter-count">{total}</span>
-          </a>
+              Email
+            </span>
+            <FilterMenu param="email" title="Email" value={email} options={emailOptions} params={filterParams} />
+          </div>
+          <div className="lt-field">
+            <span className="lt-label">Audit</span>
+            <FilterMenu param="audit" title="Audit" value={audit} options={auditOptions} params={filterParams} />
+          </div>
+          <div className="lt-field">
+            <span className="lt-label">Status</span>
+            <FilterMenu param="status" title="Status" value={status} options={countOptions} params={filterParams} />
           </div>
         </div>
       </div>
@@ -406,7 +427,9 @@ export default async function Leads({
             <table className="data leads-grid">
               <thead>
                 <tr>
-                  {isReady && <th style={{ width: 36 }} />}
+                  <th className="lc-check" style={{ width: 36 }}>
+                    <SelectAll />
+                  </th>
                   <th>Company</th>
                   <th>Contact</th>
                   <th>Score</th>
@@ -419,7 +442,9 @@ export default async function Leads({
               <tbody>
                 {leads.map((l) => (
                   <tr key={l.id}>
-                    {isReady && <td className="lc-check">{l.status === "ready" && <input type="checkbox" name="lead" value={l.id} disabled={!l.pecr_ok} />}</td>}
+                    <td className="lc-check">
+                      <input type="checkbox" name="lead" value={l.id} aria-label={`Select ${l.company}`} />
+                    </td>
                     <td className="lc-co">
                       <div className="lead-co">
                         <span className="lead-avatar" style={{ background: avatarColor(l.company) }}>
@@ -459,9 +484,7 @@ export default async function Leads({
                         ) : (
                           <span>no email</span>
                         )}
-                        {l.email_status !== "unknown" && (
-                          <Pill v={l.email_status} title={l.email_status === "invalid" ? friendlyError(l.last_error) : null} />
-                        )}
+                        {l.email_status !== "unknown" && <EmailPill status={l.email_status} error={l.last_error} />}
                       </div>
                     </td>
                     <td className="lc-score">
@@ -471,7 +494,7 @@ export default async function Leads({
                     <td className="lc-status">
                       <Pill v={l.status} />
                       {l.last_error && (
-                        <div className="row-error" title={friendlyError(l.last_error) ?? undefined}>
+                        <div className="row-error" title={emailReason(l.last_error) ? undefined : l.last_error}>
                           {shortError(l.last_error)}
                         </div>
                       )}
@@ -535,14 +558,18 @@ export default async function Leads({
             </div>
           </nav>
         )}
-        {isReady && leads.length > 0 && (
-          <div className="action-bar">
-            <span className="muted small">Leads not confirmed as a limited company or LLP can&apos;t be selected. Open them to confirm (PECR).</span>
-            <SubmitButton pending="Scheduling...">
-              <Check size={16} aria-hidden="true" />
-              Approve and schedule selected
-            </SubmitButton>
-          </div>
+        {leads.length > 0 && (
+          <SelectionBar returnTo={pageHref(page)}>
+            {isReady && (
+              <>
+                <span className="muted small">Leads not confirmed as a limited company or LLP are skipped. Open them to confirm (PECR).</span>
+                <SubmitButton pending="Scheduling...">
+                  <Check size={16} aria-hidden="true" />
+                  Approve and schedule selected
+                </SubmitButton>
+              </>
+            )}
+          </SelectionBar>
         )}
       </form>
 

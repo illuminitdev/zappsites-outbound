@@ -1,5 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { Toast } from "./Toast";
+import { InfoTip } from "./InfoTip";
+import { emailReason } from "@/lib/errors";
 import type { LeadStatus } from "@/lib/types";
 
 export function Flash({ msg }: { msg?: string }) {
@@ -29,11 +31,18 @@ const TONE: Partial<Record<LeadStatus | string, string>> = {
   not_interested: "bad",
 };
 
-export function Pill({ v, title }: { v: string | null | undefined; title?: string | null }) {
+export function Pill({ v }: { v: string | null | undefined }) {
   if (!v) return null;
+  return <span className={`pill ${TONE[v] ?? ""}`}>{v.replace(/_/g, " ")}</span>;
+}
+
+/** Email status badge; an "invalid" one gets an (i) that explains why. */
+export function EmailPill({ status, error }: { status: string; error: string | null }) {
+  const why = status === "invalid" ? emailReason(error) : null;
   return (
-    <span className={`pill ${TONE[v] ?? ""}`} title={title ?? undefined} style={title ? { cursor: "help" } : undefined}>
-      {v.replace(/_/g, " ")}
+    <span className="pill-icon">
+      <Pill v={status} />
+      {why && <InfoTip title={why.title} text={why.text} />}
     </span>
   );
 }
