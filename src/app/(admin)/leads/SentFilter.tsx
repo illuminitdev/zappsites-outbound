@@ -70,8 +70,8 @@ export function SentFilter({
     <div className="filter" ref={ref}>
       <button type="button" className={`filter-btn${value !== "all" ? " active" : ""}`} onClick={() => setOpen((o) => !o)} aria-haspopup="dialog" aria-expanded={open}>
         <ListFilter size={16} aria-hidden="true" />
-        <span className="filter-label">{value === "all" ? "Sent on" : kindLabel}:</span>
-        <b>{value === "all" ? "All" : rangeLabel}</b>
+        <span className="filter-label">Sent on:</span>
+        <b>{value === "all" ? "All" : `${kindLabel} · ${rangeLabel}`}</b>
         {count != null && <span className="filter-count">{count}</span>}
         <ChevronDown size={14} aria-hidden="true" />
       </button>

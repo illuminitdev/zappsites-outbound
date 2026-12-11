@@ -25,7 +25,7 @@ import {
 import { notFound } from "next/navigation";
 import { approveOne, auditLeadNow, confirmPecr, resetLead, retryWriting, saveDraft, sendReportAction } from "@/app/actions";
 import { SubmitButton } from "@/components/SubmitButton";
-import { Flash, Pill, fmt } from "@/components/ui";
+import { EmailPill, Flash, Pill, fmt } from "@/components/ui";
 import { db, must } from "@/lib/db";
 import { friendlyError } from "@/lib/errors";
 import { displayScore } from "@/lib/audit/analyze";
@@ -693,7 +693,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
                   <a href={`mailto:${lead.email}`} title={lead.email}>
                     {lead.email}
                   </a>
-                  <Pill v={lead.email_status} title={lead.email_status === "invalid" ? friendlyError(lead.last_error) : null} />
+                  <EmailPill status={lead.email_status} error={lead.last_error} />
                 </>
               ) : (
                 <span className="muted">no email</span>

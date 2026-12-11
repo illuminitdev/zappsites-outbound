@@ -196,6 +196,24 @@ export async function approveSelected(f: FormData) {
   back("/leads", `Scheduled ${r.scheduled}.${r.blocked.length ? ` Blocked: ${r.blocked.join("; ")}` : ""}`);
 }
 
+/**
+ * Delete the ticked leads for good. Their messages and page-view events go with them (on delete cascade);
+ * bookings keep their row with lead_id cleared. Unsubscribes live in `suppression`, so they are kept.
+ */
+export async function deleteSelected(f: FormData) {
+  const ids = [...new Set(f.getAll("lead").map(String))];
+  const ret = str(f, "return").startsWith("/leads") ? str(f, "return") : "/leads";
+  const go = (msg: string) => redirect(`${ret}${ret.includes("?") ? "&" : "?"}msg=${encodeURIComponent(msg)}`);
+  if (!ids.length) return go("Select leads to delete");
+  let deleted = 0;
+  for (let i = 0; i < ids.length; i += 200) {
+    const rows = must(await db().from("leads").delete().in("id", ids.slice(i, i + 200)).select("id")) as unknown[];
+    deleted += rows.length;
+  }
+  revalidatePath("/leads");
+  go(`Deleted ${deleted} lead${deleted === 1 ? "" : "s"}.`);
+}
+
 export async function confirmPecr(f: FormData) {
   const id = str(f, "id");
   must(await db().from("leads").update({ pecr_ok: true, entity_type: str(f, "entity_type") || "company" }).eq("id", id));
