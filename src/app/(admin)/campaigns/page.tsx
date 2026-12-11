@@ -37,7 +37,7 @@ function CampaignForm({ c }: { c?: Campaign }) {
 
       <input type="hidden" name="auto_approve_shown" value="1" />
       <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontWeight: 400, cursor: "pointer" }}>
-        <input type="checkbox" name="auto_approve" defaultChecked={c?.auto_approve ?? false} style={{ marginTop: 3 }} />
+        <input type="checkbox" name="auto_approve" defaultChecked={c?.auto_approve ?? true} style={{ marginTop: 3 }} />
         <span>
           <b>Send automatically</b>
           <br />
