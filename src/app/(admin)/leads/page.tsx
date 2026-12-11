@@ -33,13 +33,12 @@ import { Empty, Flash, Pill, Score } from "@/components/ui";
 import { db, must } from "@/lib/db";
 import { friendlyError } from "@/lib/errors";
 import { leadStatusCounts } from "@/lib/stats";
-import { HISTORY_DAYS, loadSendRows, londonDay, type SendKind } from "@/lib/mailboxHistory";
 import { TRADES } from "@/lib/inbound";
 import type { Lead } from "@/lib/types";
-import { EmailStatusCell, emailStatuses, type LeadEmailStatus } from "./emailStatus";
+import { EmailStatusCell } from "./emailStatus";
+import { AddedFilter } from "./AddedFilter";
+import { filterLeads } from "./query";
 import { SentFilter } from "./SentFilter";
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // "Send audit" runs the audit inside the server action, which can take a minute or two.
 export const maxDuration = 300;
@@ -56,107 +55,28 @@ function avatarColor(name: string) {
 
 const FILTERS = ["all", "new", "enriched", "audited", "ready", "sequencing", "replied", "interested", "meeting", "error"];
 
-/** Email filter: how far the lead's emails have got (LocalPulse-style). */
-const EMAIL_FILTERS: { value: string; label: string; match: (s: LeadEmailStatus | undefined) => boolean }[] = [
-  { value: "all", label: "All", match: () => true },
-  { value: "none", label: "No emails yet", match: (s) => !s },
-  { value: "draft", label: "Written, not approved", match: (s) => s?.icon === "draft" },
-  { value: "scheduled", label: "Scheduled", match: (s) => s?.icon === "scheduled" },
-  { value: "sent", label: "Sent (any)", match: (s) => !!s && ["sent", "opened", "viewed", "clicked", "replied"].includes(s.icon) },
-  { value: "not_opened", label: "Sent, not opened", match: (s) => s?.icon === "sent" },
-  { value: "opened", label: "Opened", match: (s) => !!s && ["opened", "viewed", "clicked"].includes(s.icon) },
-  { value: "clicked", label: "Clicked Book a call", match: (s) => s?.icon === "clicked" },
-  { value: "replied", label: "Replied", match: (s) => s?.icon === "replied" },
-  { value: "failed", label: "Failed to send", match: (s) => s?.icon === "failed" },
-];
-
-type LeadLite = { id: string; website: string | null; audited_at: string | null; audit_url: string | null; audit_reachable: boolean | null };
-
-/** Audit filter: has it run, did the site load, and have they read their report. */
-const AUDIT_FILTERS: { value: string; label: string; match: (l: LeadLite, s: LeadEmailStatus | undefined) => boolean }[] = [
-  { value: "all", label: "All", match: () => true },
-  { value: "done", label: "Audited", match: (l) => !!l.audited_at && l.audit_reachable !== false && !!l.audit_url },
-  { value: "pending", label: "Not audited yet", match: (l) => !!l.website && !l.audited_at },
-  { value: "unreachable", label: "Site didn't load", match: (l) => !!l.audit_url && l.audit_reachable === false },
-  { value: "no_site", label: "No website", match: (l) => !l.website },
-  { value: "viewed", label: "Report viewed", match: (_l, s) => !!s?.reportViewed },
-  { value: "not_viewed", label: "Report sent, not viewed", match: (l, s) => !!l.audited_at && !!s && !s.reportViewed && ["sent", "opened", "clicked", "replied"].includes(s.icon) },
-];
-
 export default async function Leads({
   searchParams,
 }: {
-  searchParams: Promise<{ msg?: string; status?: string; q?: string; page?: string; email?: string; audit?: string; sent?: string; mailbox?: string }>;
+  searchParams: Promise<{ msg?: string; status?: string; q?: string; page?: string; email?: string; audit?: string; sent?: string; added?: string; mailbox?: string }>;
 }) {
-  const { msg, status = "all", q, page: pageParam, email = "all", audit = "all", sent = "all", mailbox } = await searchParams;
+  const { msg, status = "all", q, page: pageParam, email = "all", audit = "all", sent = "all", added: addedParam = "all", mailbox } = await searchParams;
   const page = Math.max(1, Number.parseInt(pageParam ?? "1", 10) || 1);
-  const term = q?.replace(/[%,()]/g, "");
 
-  // Every lead matching the status and search (light columns only), then the email/audit filters on top.
-  const base: LeadLite[] = [];
-  for (let from = 0; ; from += 1000) {
-    let lq = db()
-      .from("leads")
-      .select("id,website,audited_at,audit_url:audit->>url,audit_reachable:audit->reachable")
-      .order("created_at", { ascending: false })
-      .range(from, from + 999);
-    if (status !== "all") lq = lq.eq("status", status);
-    if (term) lq = lq.or(`company.ilike.%${term}%,domain.ilike.%${term}%`);
-    const rows = must(await lq) as LeadLite[];
-    base.push(...rows);
-    if (rows.length < 1000) break;
-  }
-  const [emailStatus, campaigns, counts, sendRows, mailboxes] = await Promise.all([
-    emailStatuses(null),
+  const [{ matching, emailStatus, emailOptions, auditOptions, sentCounts, addedCounts, sentValue, addedActive, today }, campaigns, counts, mailboxes] = await Promise.all([
+    filterLeads({ status, q, email, audit, sent, added: addedParam, mailbox }),
     db()
       .from("campaigns")
       .select("id,name")
       .order("created_at", { ascending: false })
       .then((r) => must(r) as { id: string; name: string }[]),
     leadStatusCounts(),
-    loadSendRows(DATE_RE.test(sent.split(":")[1] ?? "") ? sent.split(":")[1] : undefined),
     db()
       .from("mailboxes")
       .select("id,email")
       .then((r) => must(r) as { id: string; email: string }[]),
   ]);
-  // "Sent on" filter: leads emailed / failed / replied today, yesterday, in the last 30 days or on a picked date.
-  // Value is "<kind>:<range>", e.g. "sent:today", "failed:30d", "replied:2026-11-18" ("all" = no filter).
   const mailboxEmail = mailbox ? (mailboxes.find((m) => m.id === mailbox)?.email ?? "Removed mailbox") : null;
-  const today = londonDay(0);
-  const yesterday = londonDay(1);
-  const monthStart = londonDay(HISTORY_DAYS - 1);
-  const [kindRaw, rangeRaw = ""] = sent.split(":");
-  const sentKind: SendKind = (["sent", "failed", "replied"] as const).find((k) => k === kindRaw) ?? "sent";
-  const sentRange = ["today", "yesterday", "30d"].includes(rangeRaw) || DATE_RE.test(rangeRaw) ? rangeRaw : null;
-  const sentActive = sent !== "all" && !!sentRange;
-  const dayOf = (range: string) => (range === "today" ? today : range === "yesterday" ? yesterday : range);
-  const leadSet = (kind: SendKind, range: string) => {
-    const set = new Set<string>();
-    for (const r of sendRows) {
-      if (r.kind !== kind || (mailbox && r.mailboxId !== mailbox)) continue;
-      if (range === "30d" ? r.day < monthStart : r.day !== dayOf(range)) continue;
-      set.add(r.leadId);
-    }
-    return set;
-  };
-  const activeSet = sentActive ? leadSet(sentKind, sentRange!) : null;
-  const sentMatch = (id: string) => !activeSet || activeSet.has(id);
-  const emailF = EMAIL_FILTERS.find((f) => f.value === email) ?? EMAIL_FILTERS[0];
-  const auditF = AUDIT_FILTERS.find((f) => f.value === audit) ?? AUDIT_FILTERS[0];
-  const matching = base.filter((l) => emailF.match(emailStatus.get(l.id)) && auditF.match(l, emailStatus.get(l.id)) && sentMatch(l.id));
-  // Counts in each dropdown respect the other filters, so the numbers always add up to what you'd see.
-  const emailOptions = EMAIL_FILTERS.map((f) => ({ value: f.value, label: f.label, count: base.filter((l) => auditF.match(l, emailStatus.get(l.id)) && sentMatch(l.id) && f.match(emailStatus.get(l.id))).length }));
-  const auditOptions = AUDIT_FILTERS.map((f) => ({ value: f.value, label: f.label, count: base.filter((l) => emailF.match(emailStatus.get(l.id)) && sentMatch(l.id) && f.match(l, emailStatus.get(l.id))).length }));
-  // Counts for the "Sent on" menu: every kind x range (plus the picked date), with the other filters applied.
-  const others = base.filter((l) => emailF.match(emailStatus.get(l.id)) && auditF.match(l, emailStatus.get(l.id)));
-  const sentRanges = ["today", "yesterday", "30d", ...(sentRange && DATE_RE.test(sentRange) ? [sentRange] : [])];
-  const sentCounts: Record<string, number> = { all: others.length };
-  for (const k of ["sent", "failed", "replied"] as const)
-    for (const r of sentRanges) {
-      const set = leadSet(k, r);
-      sentCounts[`${k}:${r}`] = others.filter((l) => set.has(l.id)).length;
-    }
 
   const total = matching.length;
   const slice = matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((l) => l.id);
@@ -165,13 +85,18 @@ export default async function Leads({
 
   const countOf = new Map(counts.byStatus).set("all", counts.total);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const filterParams = { status, q, email, audit, sent, mailbox };
+  const filterParams = { status, q, email, audit, sent, added: addedActive, mailbox };
   const pageHref = (n: number) => {
     const u = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...filterParams, page: n > 1 ? String(n) : undefined })) if (v && v !== "all") u.set(k, v);
     return `/leads${u.size ? `?${u}` : ""}`;
   };
-  const filtered = !!q || status !== "all" || email !== "all" || audit !== "all" || sent !== "all" || !!mailbox;
+  const filtered = !!q || status !== "all" || email !== "all" || audit !== "all" || sent !== "all" || addedActive !== "all" || !!mailbox;
+  const exportHref = (() => {
+    const u = new URLSearchParams();
+    for (const [k, v] of Object.entries(filterParams)) if (v && v !== "all") u.set(k, v);
+    return `/leads/export${u.size ? `?${u}` : ""}`;
+  })();
   const withoutMailbox = (() => {
     const u = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...filterParams, mailbox: undefined })) if (v && v !== "all") u.set(k, v);
@@ -438,6 +363,7 @@ export default async function Leads({
           {email !== "all" && <input type="hidden" name="email" value={email} />}
           {audit !== "all" && <input type="hidden" name="audit" value={audit} />}
           {sent !== "all" && <input type="hidden" name="sent" value={sent} />}
+          {addedActive !== "all" && <input type="hidden" name="added" value={addedActive} />}
           {mailbox && <input type="hidden" name="mailbox" value={mailbox} />}
           <Search size={16} className="search-icon" aria-hidden="true" />
           <input name="q" defaultValue={q} placeholder="Search company or domain…" />
@@ -455,10 +381,18 @@ export default async function Leads({
               <X size={13} aria-hidden="true" />
             </Link>
           )}
-          <SentFilter value={sentActive ? `${sentKind}:${sentRange}` : "all"} counts={sentCounts} params={filterParams} today={today} />
+          <AddedFilter value={addedActive} counts={addedCounts} params={filterParams} today={today} />
+          <SentFilter value={sentValue} counts={sentCounts} params={filterParams} today={today} />
           <FilterMenu param="email" title="Email" value={email} options={emailOptions} params={filterParams} />
           <FilterMenu param="audit" title="Audit" value={audit} options={auditOptions} params={filterParams} />
           <FilterMenu param="status" title="Status" value={status} options={countOptions} params={filterParams} />
+          <div className="filter">
+          <a href={exportHref} className="filter-btn leads-export" download title={`Download the ${total} lead${total === 1 ? "" : "s"} shown, as an Excel file`}>
+            <Download size={16} aria-hidden="true" />
+            Export
+            <span className="filter-count">{total}</span>
+          </a>
+          </div>
         </div>
       </div>
 

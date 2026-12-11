@@ -15,3 +15,12 @@ describe("Excel lead upload", () => {
     expect(fromXlsx).toEqual(fromCsv);
   });
 });
+
+describe("website from email", () => {
+  it("uses a business email's domain when there is no website column", async () => {
+    const { parseLeadsCsv } = await import("../src/lib/leads/csv");
+    const { leads } = parseLeadsCsv("company,email\nHendon Dental,info@hendondental.co.uk\nCheam Dental,cheamdental@hotmail.co.uk\n");
+    expect(leads[0].website).toMatch(/^https?:\/\/(www\.)?hendondental\.co\.uk\/?$/);
+    expect(leads[1].website).toBeNull();
+  });
+});

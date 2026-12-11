@@ -1253,3 +1253,8 @@ img, svg, video { max-width: 100%; }
 .leads-toolbar-right { flex-wrap: wrap; justify-content: flex-end; }
 .leads-toolbar .filter-menu a, .leads-toolbar .filter .filter-btn b { text-transform: none; }
 .leads-toolbar .filter .filter-btn b::first-letter { text-transform: uppercase; }
+.added-range { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.added-range input { cursor: text; padding: 7px 8px; font-size: 13px; }
+.added-range-go { width: 100%; margin-top: 6px; padding: 7px 10px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.added-range-go:disabled { opacity: .5; cursor: default; }
+.leads-export { text-decoration: none; font-weight: 500; }

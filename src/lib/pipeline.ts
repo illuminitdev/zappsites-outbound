@@ -6,7 +6,7 @@ import { env } from "./env";
 import { humanise } from "./sequence/humanise";
 import { toDomain } from "./http";
 import { companyFromSiteText, entityTypeFromCompanyType, firstDirector, isCorporateSubscriber, matchCompany, searchNewCompanies, type ChCompany } from "./leads/companiesHouse";
-import type { LeadInput } from "./leads/csv";
+import { FREE_MAIL, type LeadInput } from "./leads/csv";
 import { findEmail, siteLegalText } from "./leads/email";
 import { cityFrom, postcodeFrom, searchPlaces } from "./leads/places";
 import { fetchNewMail, stripQuoted } from "./mail/inbox";
@@ -170,7 +170,6 @@ export async function resolveEntity(lead: Pick<Lead, "company" | "website" | "so
   return { entity_type: et, pecr_ok: isCorporateSubscriber(et), source_ref: lead.source_ref ?? match.company_number };
 }
 
-const FREE_MAIL = /^(gmail|googlemail|hotmail|outlook|live|yahoo|icloud|aol|btinternet|sky|virginmedia|talktalk)\./i;
 
 /** The listed name, plus the same name without the town or a trailing "Co"/"Company". */
 function nameVariants(company: string, city: string | null): string[] {

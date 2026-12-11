@@ -45,16 +45,24 @@ export async function emailStatuses(leadIds: string[] | null): Promise<Map<strin
     }),
   ]);
 
-  const ids = leadIds ?? [...new Set([...msgs.map((m) => m.lead_id), ...evs.map((e) => e.lead_id)])];
+  // Group once by lead, rather than scanning every message and event for every lead.
+  const group = <T extends { lead_id: string }>(xs: T[]) => {
+    const g = new Map<string, T[]>();
+    for (const x of xs) (g.get(x.lead_id) ?? g.set(x.lead_id, []).get(x.lead_id)!).push(x);
+    return g;
+  };
+  const msgsBy = group(msgs);
+  const evsBy = group(evs);
+  const ids = leadIds ?? [...new Set([...msgsBy.keys(), ...evsBy.keys()])];
   for (const id of ids) {
-    const m = msgs.filter((x) => x.lead_id === id);
+    const m = msgsBy.get(id) ?? [];
     const outM = m.filter((x) => x.direction === "out");
     const sent = outM.filter((x) => x.status === "sent").sort((a, b) => (a.sent_at ?? "").localeCompare(b.sent_at ?? ""));
     const scheduled = outM.filter((x) => x.status === "scheduled").sort((a, b) => (a.scheduled_for ?? "").localeCompare(b.scheduled_for ?? ""));
     const drafts = outM.filter((x) => x.status === "draft");
     const failed = outM.filter((x) => x.status === "failed");
     const replies = m.filter((x) => x.direction === "in");
-    const e = evs.filter((x) => x.lead_id === id);
+    const e = evsBy.get(id) ?? [];
     const reportSentAt = e.filter((x) => x.type === "report_sent").map((x) => x.created_at).sort()[0] ?? null;
     const firstSent = [sent[0]?.sent_at, reportSentAt].filter((x): x is string => !!x).sort()[0] ?? null;
     // Only count report views after the first email went out (earlier ones were us previewing it).

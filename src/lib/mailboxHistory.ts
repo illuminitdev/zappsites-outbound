@@ -108,6 +108,8 @@ const cutoffDay = () => dayKey.format(new Date(Date.now() - (HISTORY_DAYS - 1) *
 
 /** YYYY-MM-DD (in HISTORY_TZ) for today minus `back` days. */
 export const londonDay = (back = 0) => dayKey.format(new Date(Date.now() - back * 86400_000));
+/** The UK calendar day (YYYY-MM-DD) a timestamp falls on. */
+export const londonDayOf = (iso: string) => dayKey.format(new Date(iso));
 
 /** Load the last HISTORY_DAYS days of sends, failures and replies, grouped by day and mailbox. */
 export async function loadMailboxHistory(): Promise<HistoryDay[]> {

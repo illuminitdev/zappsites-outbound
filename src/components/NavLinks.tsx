@@ -24,7 +24,8 @@ const LINKS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
-/** Sidebar links; the current section is highlighted (sub-pages like /leads/123 count as Leads).
+/** Sidebar links (default prefetch: only the shell and loading skeleton are fetched ahead, so a click shows the
+ *  skeleton at once instead of waiting on a full background render of every page); the current section is highlighted (sub-pages like /leads/123 count as Leads).
  *  `counts` puts a small number badge after a link, e.g. { "/inbox": 2 } for replies waiting. */
 export function NavLinks({ counts = {} }: { counts?: Record<string, number> }) {
   const path = usePathname();
@@ -34,7 +35,7 @@ export function NavLinks({ counts = {} }: { counts?: Record<string, number> }) {
       {LINKS.map(({ href, label, icon: Icon }) => {
         const active = isActive(href);
         return (
-          <Link key={href} href={href} prefetch className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
+          <Link key={href} href={href} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
             <Icon size={18} strokeWidth={2} aria-hidden="true" />
             {label}
             {counts[href] ? (

@@ -27,6 +27,15 @@ const ALIASES: Record<keyof Omit<LeadInput, "domain" | "source" | "source_ref" |
   entity_type: ["entity type", "entity_type", "company type", "type"],
 };
 
+/** Personal mailbox providers: their domain is not the business's website. */
+export const FREE_MAIL = /^(gmail|googlemail|hotmail|outlook|live|yahoo|ymail|icloud|me|mac|aol|msn|btinternet|btopenworld|sky|virginmedia|talktalk|protonmail|proton|mail|gmx|zoho)\./i;
+
+/** A business email's domain as a website (info@acme.co.uk -> https://acme.co.uk), or null for personal mail. */
+export function websiteFromEmail(email: string | null): string | null {
+  const dom = email?.split("@")[1]?.toLowerCase().trim();
+  return dom && dom.includes(".") && !FREE_MAIL.test(dom) ? toUrl(dom) : null;
+}
+
 function normEntity(v: string | undefined): EntityType {
   const s = (v ?? "").toLowerCase();
   if (/\bllp\b/.test(s)) return "llp";
@@ -55,8 +64,9 @@ export function parseLeadsCsv(text: string): { leads: LeadInput[]; skipped: numb
   let skipped = 0;
   for (const row of parsed.data) {
     const company = get(row, "company");
-    const website = toUrl(get(row, "website"));
     const email = get(row, "email")?.toLowerCase() ?? null;
+    // No website column? A business email's domain is their website, so the audit still runs.
+    const website = toUrl(get(row, "website")) ?? websiteFromEmail(email);
     if (!company || (!website && !email)) {
       skipped++;
       continue;
