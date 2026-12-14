@@ -533,7 +533,8 @@ table.plain.hist-table .num { text-align: right; width: 90px; font-variant-numer
 
 /* KPIs */
 .dash-kpis { display: grid; gap: 14px; grid-template-columns: repeat(4, 1fr); margin-bottom: 22px; }
-.dash-kpi { margin: 0; padding: 18px; display: flex; flex-direction: column; border-radius: 12px; }
+.dash-kpi { margin: 0; padding: 18px; display: flex; flex-direction: column; border-radius: 12px; color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.dash-kpi:hover { border-color: var(--accent, #f59e0b); box-shadow: 0 4px 14px rgba(0,0,0,.06); transform: translateY(-1px); }
 .dash-kpi-top { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 500; color: var(--muted); }
 .dash-kpi-value { font-size: 32px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; margin-top: 10px; }
 .dash-kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
@@ -1302,3 +1303,70 @@ img, svg, video { max-width: 100%; }
   .lt-actions .lt-btn { flex: 1; justify-content: center; }
   .lt-filters { grid-template-columns: 1fr 1fr; gap: 10px; }
 }
+
+/* ---- Sidebar links: solid orange pill for the active page, soft slate for the rest ---- */
+.nav a:not(.nav-brand) { gap: 14px; padding: 11px 14px; margin-bottom: 4px; border-radius: 12px; color: #4b5563; font-size: 15px; font-weight: 500; transition: background .15s, color .15s; }
+.nav a:not(.nav-brand) svg { color: #6b7280; transition: color .15s; }
+.nav a:not(.nav-brand):hover { background: #f3f4f6; color: #111827; }
+.nav a:not(.nav-brand):hover svg { color: #111827; }
+.nav a.active, .nav a.active:hover { background: #f59e0b; color: #111827; font-weight: 700; box-shadow: 0 2px 8px rgba(245, 158, 11, .25); }
+.nav a.active svg, .nav a.active:hover svg { color: #111827; }
+.nav a.active .nav-count { background: #fff; color: var(--accent-text); }
+@media (max-width: 900px) { .nav a:not(.nav-brand) { padding: 11px 14px; } }
+
+/* ---- Reports page ---- */
+.rp-form { padding: 18px; }
+.rp-tabs { display: inline-flex; gap: 4px; padding: 4px; background: var(--bg); border-radius: 10px; }
+.rp-tabs button { margin: 0; background: transparent; color: var(--muted); border-radius: 8px; padding: 8px 14px; font-weight: 600; }
+.rp-tabs button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(16, 18, 24, .08); }
+.rp-body { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+.rp-dates { display: flex; gap: 14px; flex-wrap: wrap; }
+.rp-dates label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.rp-dates input { min-width: 180px; }
+.rp-presets { display: flex; gap: 8px; flex-wrap: wrap; }
+.rp-chip { margin: 0; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 13px; }
+.rp-chip:hover { background: var(--bg); }
+.rp-chip.on { background: var(--accent-soft); border-color: var(--accent-line); font-weight: 600; }
+.rp-file { display: flex; align-items: center; gap: 10px; padding: 16px; border: 2px dashed var(--line); border-radius: 12px; cursor: pointer; color: var(--muted); font-weight: 500; }
+.rp-file:hover { border-color: var(--accent-line); background: var(--accent-faint); }
+.rp-file input { display: none; }
+.rp-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.rp-actions button { margin: 0; padding: 10px 16px; border-radius: 10px; font-weight: 600; }
+.rp-go { background: var(--accent); color: var(--ink); }
+.rp-export { background: #e7f6ef; border-color: #bfe3d1; color: var(--good); }
+.rp-error { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; color: var(--bad); font-size: 14px; }
+.rp-report { margin-top: 22px; display: flex; flex-direction: column; gap: 14px; }
+.rp-head h2 { margin: 0; }
+.rp-head p { margin: 4px 0 0; }
+.rp-section { margin: 0; padding: 18px; }
+.rp-section h3 { margin: 0 0 12px; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.rp-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.rp-metric { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.rp-metric b { font-size: 24px; letter-spacing: -.02em; }
+.rp-metric span { font-size: 13px; font-weight: 500; }
+.rp-metric small { font-size: 12px; color: var(--muted); }
+.rp-metric.good b { color: var(--good); }
+.rp-metric.bad b { color: var(--bad); }
+.rp-metric.warn b { color: var(--accent-text); }
+.rp-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.rp-mini { width: 100%; border-collapse: collapse; font-size: 14px; }
+.rp-mini td { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.rp-mini td:last-child { text-align: right; font-weight: 700; }
+.rp-table-wrap { overflow-x: auto; }
+.rp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rp-table th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.rp-table td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+@media (max-width: 800px) { .rp-two { grid-template-columns: 1fr; } }
+.rp-uploads { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; }
+.rp-upload { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; transition: border-color .12s, background .12s; }
+.rp-upload:hover { border-color: var(--accent-line); }
+.rp-upload.on { border-color: var(--accent); background: var(--accent-faint); }
+.rp-upload-icon { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: #e7f6ef; color: var(--good); }
+.rp-upload-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.rp-upload-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-upload-text small { color: var(--muted); font-size: 13px; }
+.rp-upload-btns { display: flex; gap: 6px; flex: none; }
+.rp-upload-btns button { margin: 0; padding: 6px 12px; border-radius: 8px; font-weight: 600; font-size: 13px; }
+@media (max-width: 600px) { .rp-upload { flex-wrap: wrap; } .rp-upload-btns { width: 100%; justify-content: flex-end; } }
+.rp-pdf { background: #fdf0ef; border-color: #f1c4c1; color: var(--bad); }
+.rp-pdf:hover:not(:disabled) { background: #fbe4e2; }

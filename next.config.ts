@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Mail and IMAP libraries use Node built-ins; keep them out of the bundle.
-  serverExternalPackages: ["imapflow", "mailparser", "nodemailer"],
+  serverExternalPackages: ["imapflow", "mailparser", "nodemailer", "@react-pdf/renderer"],
   experimental: {
     // Reuse a page you visited in the last 30s instead of refetching it. Saving a form
     // (server action + revalidatePath / redirect) still refreshes the data straight away.

@@ -67,6 +67,15 @@ export async function saveCampaign(f: FormData) {
   for (const k of ["tone", "booking_url", "signature"]) if (f.has(k)) row[k] = str(f, k);
   if (f.has("aeo_prompts")) row.aeo_prompts = str(f, "aeo_prompts").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   for (const k of ["send_window_start", "send_window_end"]) if (f.has(k)) row[k] = Number(str(f, k));
+  // Send days: checkboxes (ISO 1=Mon..7=Sun), only sent when ticked, so a marker says the field was shown.
+  if (f.has("send_days_shown")) {
+    const days = [...new Set(f.getAll("send_days").map(Number))].filter((d) => Number.isInteger(d) && d >= 1 && d <= 7).sort();
+    if (!days.length) {
+      back("/campaigns", "Pick at least one send day");
+      return;
+    }
+    row.send_days = days;
+  }
   // Checkbox: only sent when ticked, so the form also sends a marker to say the field was shown.
   if (f.has("auto_approve_shown")) row.auto_approve = f.get("auto_approve") === "on";
 
@@ -158,7 +167,11 @@ export async function importCsv(f: FormData) {
     text = await file.text();
   }
   const { leads, skipped } = parseLeadsCsv(text);
-  const r = await importLeads(str(f, "campaign_id") || null, leads);
+  // Remember the file so Reports can show it. Before migration 0011 the table doesn't exist: import anyway.
+  const up = await db().from("uploads").insert({ file_name: file.name, source: "csv", rows: leads.length + skipped, skipped }).select("id").single();
+  const uploadId = up.error ? null : (up.data as { id: string }).id;
+  const r = await importLeads(str(f, "campaign_id") || null, leads, uploadId);
+  if (uploadId) await db().from("uploads").update({ inserted: r.inserted, duplicates: r.duplicates }).eq("id", uploadId);
   back("/leads", `Imported ${r.inserted}, ${r.duplicates} duplicates, ${skipped} rows skipped (need company + website or email)`);
 }
 

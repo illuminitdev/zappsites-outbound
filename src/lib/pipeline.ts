@@ -61,7 +61,8 @@ const bookingUrl = (lead: Pick<Lead, "slug">) => `${env.appUrl}/api/public/go/${
 
 // ---------- 1. import ----------
 
-export async function importLeads(campaignId: string | null, inputs: LeadInput[]): Promise<{ inserted: number; duplicates: number }> {
+/** `uploadId` links each new lead to its row in `uploads` (migration 0011), for per-file reports. */
+export async function importLeads(campaignId: string | null, inputs: LeadInput[], uploadId?: string | null): Promise<{ inserted: number; duplicates: number }> {
   let inserted = 0;
   let duplicates = 0;
   for (const l of inputs) {
@@ -80,6 +81,7 @@ export async function importLeads(campaignId: string | null, inputs: LeadInput[]
       pecr_ok: isCorporateSubscriber(l.entity_type),
       source: l.source,
       source_ref: l.source_ref,
+      ...(uploadId ? { upload_id: uploadId } : {}),
     };
     // Skip if the same domain is already in this campaign.
     if (row.domain) {

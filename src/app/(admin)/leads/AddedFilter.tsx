@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useMenuPlace } from "@/components/useMenuPlace";
 import { CalendarDays, Check, ChevronDown, ListFilter } from "lucide-react";
 import { ADDED_PRESETS } from "./filters";
 
@@ -35,6 +36,8 @@ export function AddedFilter({
   const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuStyle = useMenuPlace(open, ref, menuRef);
   const isCustom = value.includes("..");
   const [from, setFrom] = useState(isCustom ? value.split("..")[0] : "");
   const [to, setTo] = useState(isCustom ? value.split("..")[1] : "");
@@ -80,7 +83,7 @@ export function AddedFilter({
         <ChevronDown size={14} aria-hidden="true" />
       </button>
       {open && (
-        <div className="filter-menu sent-menu" role="dialog" aria-label="Filter by when leads were uploaded">
+        <div ref={menuRef} style={menuStyle} className="filter-menu sent-menu" role="dialog" aria-label="Filter by when leads were uploaded">
           <Link href={href("all")} className={value === "all" ? "on" : undefined} onClick={() => setOpen(false)}>
             <span className="filter-check">{value === "all" && <Check size={14} aria-hidden="true" />}</span>
             <span className="filter-name">All leads</span>

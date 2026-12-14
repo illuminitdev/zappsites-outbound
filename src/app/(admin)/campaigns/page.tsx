@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Mail, Megaphone, Pause, Play, Sparkles, Target } from "lucide-react";
+import { CalendarDays, Mail, Megaphone, Pause, Play, Sparkles, Target } from "lucide-react";
 import { saveCampaign, setCampaignActive } from "@/app/actions";
 import { ModalButton } from "@/components/Modal";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -7,8 +7,17 @@ import { Empty, Flash } from "@/components/ui";
 import { db, must } from "@/lib/db";
 import type { Campaign } from "@/lib/types";
 
-// Only what a campaign needs. Sequence steps, send window, tone and signature use sensible defaults
-// (3 emails on day 0/3/7, weekdays 08:00-17:00 UK, signature from BRAND_PERSON) and are kept as-is on edit.
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/** "Mon-Fri", "Mon-Sun", or a list like "Mon, Wed, Fri". */
+function dayLabel(days: number[] = [1, 2, 3, 4, 5]): string {
+  const s = [...days].sort();
+  const run = s.length > 1 && s.every((d, i) => i === 0 || d === s[i - 1] + 1);
+  return run ? `${DAYS[s[0] - 1]}-${DAYS[s[s.length - 1] - 1]}` : s.map((d) => DAYS[d - 1]).join(", ");
+}
+
+// Only what a campaign needs. Sequence steps, tone and signature use sensible defaults
+// (3 emails on day 0/3/7, 08:00-17:00 UK, signature from BRAND_PERSON) and are kept as-is on edit.
 function CampaignForm({ c }: { c?: Campaign }) {
   return (
     <form action={saveCampaign} className="form-sections">
@@ -34,6 +43,21 @@ function CampaignForm({ c }: { c?: Campaign }) {
       <label>What their customers search for (optional)</label>
       <input name="aeo_category" defaultValue={c?.aeo_category} placeholder="plumbers in Leeds" />
       <p className="muted small">Used to check if the business shows up when people ask ChatGPT or Google AI. Leave empty to skip.</p>
+
+      <input type="hidden" name="send_days_shown" value="1" />
+      <label>Send days</label>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+        {DAYS.map((d, i) => (
+          <label key={d} style={{ display: "flex", gap: 6, alignItems: "center", fontWeight: 400, cursor: "pointer", margin: 0 }}>
+            <input type="checkbox" name="send_days" value={i + 1} defaultChecked={(c?.send_days ?? [1, 2, 3, 4, 5]).includes(i + 1)} />
+            {d}
+          </label>
+        ))}
+      </div>
+      <p className="muted small">
+        Emails only go out on these days, {c?.send_window_start ?? 8}:00 to {c?.send_window_end ?? 17}:00 UK time. A follow-up due on another day waits for the next send day.
+        Changes apply to emails scheduled from now on.
+      </p>
 
       <input type="hidden" name="auto_approve_shown" value="1" />
       <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontWeight: 400, cursor: "pointer" }}>
@@ -177,6 +201,10 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
                   <span className="chip">
                     <Mail size={12} aria-hidden="true" />
                     {steps} {steps === 1 ? "email" : "emails"} per lead
+                  </span>
+                  <span className="chip">
+                    <CalendarDays size={12} aria-hidden="true" />
+                    Sends {dayLabel(c.send_days)}
                   </span>
                   {c.aeo_category ? (
                     <span className="chip">

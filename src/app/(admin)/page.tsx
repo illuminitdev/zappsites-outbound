@@ -95,10 +95,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const capacity = boxes.reduce((a, b) => a + b.daily_limit, 0);
   const today = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" }).format(new Date());
 
-  const kpis: { label: string; value: string | number; sub: string; icon: LucideIcon; tone: string; warn?: boolean }[] = [
-    { label: "Emails sent", value: s.sent, sub: "All time", icon: Send, tone: "orange" },
-    { label: "Reply rate", value: s.replyRate, sub: `${s.replies} ${s.replies === 1 ? "reply" : "replies"}`, icon: MessageSquareReply, tone: "blue" },
-    { label: "Meetings booked", value: s.meetings, sub: `${s.interested} interested`, icon: CalendarCheck, tone: "green" },
+  const kpis: { label: string; value: string | number; sub: string; icon: LucideIcon; tone: string; warn?: boolean; href: string; title: string }[] = [
+    // Sending started mid-Nov, so the 30-day "Sent" filter covers every lead emailed so far.
+    { label: "Emails sent", value: s.sent, sub: "All time", icon: Send, tone: "orange", href: "/leads?sent=sent:30d", title: "Leads emailed in the last 30 days" },
+    { label: "Reply rate", value: s.replyRate, sub: `${s.replies} ${s.replies === 1 ? "reply" : "replies"}`, icon: MessageSquareReply, tone: "blue", href: "/inbox", title: "Open the inbox" },
+    // Meetings = leads marked "meeting" (calendar booking or "Mark meeting booked"); interested = positive email replies.
+    { label: "Meetings booked", value: s.meetings, sub: `${s.interested} interested`, icon: CalendarCheck, tone: "green", href: "/leads?status=meeting", title: "Leads with a meeting booked" },
     {
       label: "Bounce rate",
       value: s.bounceRate,
@@ -106,6 +108,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       icon: TriangleAlert,
       tone: bounceHigh ? "red" : "grey",
       warn: bounceHigh,
+      href: "/leads?status=bounced",
+      title: "Leads whose email bounced",
     },
   ];
 
@@ -139,7 +143,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <div className="dash-kpis">
         {kpis.map((k) => (
-          <div key={k.label} className={`card dash-kpi ${k.warn ? "warn" : ""}`}>
+          <Link key={k.label} href={k.href} title={k.title} className={`card dash-kpi ${k.warn ? "warn" : ""}`}>
             <div className="dash-kpi-top">
               <span>{k.label}</span>
               <span className={`dash-chip sm ${k.tone}`}>
@@ -148,7 +152,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </div>
             <b className="dash-kpi-value">{k.value}</b>
             <span className="dash-kpi-sub">{k.sub}</span>
-          </div>
+          </Link>
         ))}
       </div>
 
