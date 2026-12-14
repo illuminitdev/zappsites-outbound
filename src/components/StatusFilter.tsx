@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useMenuPlace } from "./useMenuPlace";
 import { Check, ChevronDown, ListFilter } from "lucide-react";
 
 export interface FilterOption {
@@ -32,29 +33,9 @@ export function FilterMenu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  // Open below the button when there's room, otherwise above; never taller than the space available.
-  const [place, setPlace] = useState<{ up: boolean; max: number }>({ up: false, max: 420 });
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const fit = () => {
-      const btn = ref.current?.getBoundingClientRect();
-      if (!btn) return;
-      const gap = 16;
-      const below = window.innerHeight - btn.bottom - gap;
-      const above = btn.top - gap - 60; // keep clear of the sticky top bar
-      const want = 420;
-      const up = below < Math.min(want, 260) && above > below;
-      setPlace({ up, max: Math.max(160, Math.min(want, up ? above : below)) });
-    };
-    fit();
-    window.addEventListener("resize", fit);
-    window.addEventListener("scroll", fit, true);
-    return () => {
-      window.removeEventListener("resize", fit);
-      window.removeEventListener("scroll", fit, true);
-    };
-  }, [open]);
+  const menuRef = useRef<HTMLDivElement>(null);
+  // Fixed-position menu that flips up/down and left/right to stay on screen, and follows the button on scroll.
+  const menuStyle = useMenuPlace(open, ref, menuRef);
 
   useEffect(() => {
     if (!open) return;
@@ -86,7 +67,7 @@ export function FilterMenu({
         <ChevronDown size={14} aria-hidden="true" />
       </button>
       {open && (
-        <div className={`filter-menu${place.up ? " up" : ""}`} role="listbox" style={{ maxHeight: place.max }}>
+        <div ref={menuRef} className="filter-menu" role="listbox" style={menuStyle}>
           {options.map((o) => (
             <Link key={o.value} href={href(o.value)} role="option" aria-selected={o.value === value} className={o.value === value ? "on" : undefined} onClick={() => setOpen(false)}>
               <span className="filter-check">{o.value === value && <Check size={14} aria-hidden="true" />}</span>

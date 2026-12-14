@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useMenuPlace } from "@/components/useMenuPlace";
 import { CalendarDays, Check, ChevronDown, ListFilter } from "lucide-react";
 
 type Kind = "sent" | "failed" | "replied";
@@ -40,6 +41,8 @@ export function SentFilter({
   const ref = useRef<HTMLDivElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuStyle = useMenuPlace(open, ref, menuRef);
   const [curKind, curRange] = value === "all" ? (["sent", ""] as const) : (value.split(":") as [Kind, string]);
   const [kind, setKind] = useState<Kind>(curKind);
   const picked = DATE_RE.test(curRange) ? curRange : "";
@@ -76,7 +79,7 @@ export function SentFilter({
         <ChevronDown size={14} aria-hidden="true" />
       </button>
       {open && (
-        <div className="filter-menu sent-menu" role="dialog" aria-label="Filter by when emails were sent">
+        <div ref={menuRef} style={menuStyle} className="filter-menu sent-menu" role="dialog" aria-label="Filter by when emails were sent">
           <div className="sent-kinds" role="tablist">
             {KINDS.map((k) => (
               <button key={k.value} type="button" role="tab" aria-selected={kind === k.value} className={kind === k.value ? "on" : undefined} onClick={() => setKind(k.value)}>

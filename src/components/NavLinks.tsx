@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarCheck, createLucideIcon, LayoutDashboard, Mail, Megaphone, Settings, Users, type LucideIcon } from "lucide-react";
+import { CalendarCheck, ChartColumn, createLucideIcon, LayoutDashboard, Mail, Megaphone, Settings, Users, type LucideIcon } from "lucide-react";
 
 /** Lucide's inbox tray with a down arrow dropping into it (Lucide has no built-in version). */
 const InboxArrowDown = createLucideIcon("inbox-arrow-down", [
@@ -21,6 +21,7 @@ const LINKS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/bookings", label: "Bookings", icon: CalendarCheck },
   { href: "/campaigns", label: "Campaigns", icon: Megaphone },
   { href: "/mailboxes", label: "Mailboxes", icon: Mail },
+  { href: "/reports", label: "Reports", icon: ChartColumn },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -36,7 +37,7 @@ export function NavLinks({ counts = {} }: { counts?: Record<string, number> }) {
         const active = isActive(href);
         return (
           <Link key={href} href={href} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
-            <Icon size={18} strokeWidth={2} aria-hidden="true" />
+            <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
             {label}
             {counts[href] ? (
               <span className="nav-count" aria-label={`${counts[href]} waiting`}>
